@@ -1,6 +1,6 @@
 import requests
 
-WEBHOOK_URL = "https://discord.com/api/webhooks/1583029934597873827/rOX6wUtx-o_Nt2dNEvJnf-d3BUyDeiAM7LKRDH12vQkk3Mv6c-ZnEXD37-pF845EPEk6"
+WEBHOOK_URL = "           "
 
 message = {
   "content": "트레이딩뷰 무료 알림 테스트입니다.."
