@@ -1,4 +1,4 @@
-"""삼성전자 일봉에서 이동평균선 교차를 확인하고 텔레그램으로 알린다."""
+"""삼성전자 일봉에서 이동평균선 교차를 확인하고 디스코드로 알린다."""
 
 import os
 from datetime import datetime, timedelta, timezone
@@ -39,23 +39,23 @@ def build_alert(bars: pd.DataFrame) -> str | None:
     )
 
 
-def send_telegram(message: str) -> None:
-    token = os.environ["TELEGRAM_TOKEN"]
-    chat_id = os.environ["TELEGRAM_CHAT_ID"]
-    if not token or not chat_id:
-        raise RuntimeError("TELEGRAM_TOKEN과 TELEGRAM_CHAT_ID를 설정하세요.")
+def send_discord(message: str) -> None:
+    url = os.getenv("DISCORD_WEBHOOK_URL", "").strip()
+    if not url:
+        raise RuntimeError("DISCORD_WEBHOOK_URL을 설정하세요.")
     try:
         response = requests.post(
-            f"https://api.telegram.org/bot{token}/sendMessage",
-            json={"chat_id": chat_id, "text": message},
+            url,
+            params={"wait": "true"},
+            json={"content": message, "allowed_mentions": {"parse": []}},
             timeout=20,
+            allow_redirects=False,
         )
-        response.raise_for_status()
-        if not response.json().get("ok"):
-            raise RuntimeError("텔레그램에서 메시지 전송을 거부했습니다.")
+        if response.status_code != 200 or not response.json().get("id"):
+            raise RuntimeError(f"디스코드 전송 확인 실패 (HTTP {response.status_code})")
     except requests.RequestException:
-        # 예외에 포함된 봇 토큰 URL을 로그에 남기지 않는다.
-        raise RuntimeError("텔레그램 전송 실패. 연결과 봇 설정을 확인하세요.") from None
+        # 예외에 포함된 웹훅 URL을 로그에 남기지 않는다.
+        raise RuntimeError("디스코드 전송 실패. 연결과 웹훅 설정을 확인하세요.") from None
 
 
 def main() -> None:
@@ -74,8 +74,8 @@ def main() -> None:
 
     message = build_alert(bars)
     if message:
-        send_telegram(message)
-        print("텔레그램 전송 완료")
+        send_discord(message)
+        print("디스코드 전송 완료")
     else:
         print("오늘 매수·매도 신호가 없습니다.")
 
