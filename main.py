@@ -12,7 +12,7 @@ SYMBOL = "005930.KS"
 KST = timezone(timedelta(hours=9))
 
 
-def build_alert(bars: pd.DataFrame) -> str | None:
+def build_alert(bars: pd.DataFrame) -> str:
     # 전일과 당일의 60일선을 모두 계산하려면 최소 61거래일이 필요하다.
     if len(bars) < 61 or bars[["High", "Low", "Close"]].tail(61).isna().any().any():
         raise ValueError("최근 61거래일의 일봉 데이터가 부족하거나 누락되었습니다.")
@@ -29,7 +29,7 @@ def build_alert(bars: pd.DataFrame) -> str | None:
     elif gap.iloc[-2] >= 0 > gap.iloc[-1]:
         signal = "매도 신호 · 데드크로스"
     else:
-        return None
+        signal = "오늘은 매매 신호 없음"
 
     return (
         f"삼성전자 (005930) | {signal}\n"
@@ -73,11 +73,8 @@ def main() -> None:
         return
 
     message = build_alert(bars)
-    if message:
-        send_discord(message)
-        print("디스코드 전송 완료")
-    else:
-        print("오늘 매수·매도 신호가 없습니다.")
+    send_discord(message)
+    print("디스코드 전송 완료", message.splitlines()[0])
 
 
 if __name__ == "__main__":
