@@ -1,4 +1,4 @@
-"""삼성전자 일봉에서 이동평균선 교차를 확인하고 디스코드로 알린다."""
+"""삼성전자와 현대약품의 일봉을 분석해 디스코드로 알린다."""
 
 import os
 from datetime import datetime, timedelta, timezone
@@ -8,11 +8,11 @@ import requests
 import yfinance as yf
 from ta.trend import SMAIndicator
 
-SYMBOL = "005930.KS"
+STOCKS = {"005930.KS": "삼성전자", "004310.KS": "현대약품"}
 KST = timezone(timedelta(hours=9))
 
 
-def build_alert(bars: pd.DataFrame) -> str:
+def build_alert(bars: pd.DataFrame, label: str) -> str:
     # 전일과 당일의 60일선을 모두 계산하려면 최소 61거래일이 필요하다.
     if len(bars) < 61 or bars[["High", "Low", "Close"]].tail(61).isna().any().any():
         raise ValueError("최근 61거래일의 일봉 데이터가 부족하거나 누락되었습니다.")
@@ -32,7 +32,7 @@ def build_alert(bars: pd.DataFrame) -> str:
         signal = "오늘은 매매 신호 없음"
 
     return (
-        f"삼성전자 (005930) | {signal}\n"
+        f"{label} | {signal}\n"
         f"{bars.index[-1]:%Y-%m-%d} 종가 {price:,.0f}원\n"
         f"20일선 {ma20.iloc[-1]:,.2f}원 / 60일선 {ma60.iloc[-1]:,.2f}원\n"
         f"일목 기준선 {kijun:,.2f}원"
@@ -64,17 +64,31 @@ def main() -> None:
         print("주말 또는 정규장 마감 전입니다.")
         return
 
-    bars = yf.Ticker(SYMBOL).history(period="1y", interval="1d", auto_adjust=False)
-    if bars.empty:
-        raise RuntimeError("삼성전자 일봉을 불러오지 못했습니다.")
-    bars = bars.sort_index()
-    if bars.index[-1].date() != now.date():
-        print(f"오늘 일봉이 없습니다. 마지막 거래일 {bars.index[-1]:%Y-%m-%d}")
-        return
+    reports = []
+    missing = []
+    failed = []
+    for symbol, name in STOCKS.items():
+        label = f"{name} ({symbol.split('.')[0]})"
+        try:
+            bars = yf.Ticker(symbol).history(period="1y", interval="1d", auto_adjust=False)
+            if bars.empty:
+                raise ValueError("일봉 없음")
+            bars = bars.sort_index()
+            if bars.index[-1].date() != now.date():
+                missing.append(f"{label} | 오늘 일봉 없음")
+                continue
+            reports.append(build_alert(bars, label))
+        except Exception as exc:
+            print(label, type(exc).__name__)
+            failed.append(f"{label} | 일봉 조회 또는 분석 실패")
 
-    message = build_alert(bars)
-    send_discord(message)
-    print("디스코드 전송 완료", message.splitlines()[0])
+    if reports:
+        send_discord("\n\n".join(reports + missing + failed))
+        print("디스코드 전송 완료", [r.splitlines()[0] for r in reports])
+    elif missing:
+        print(*missing)
+    if failed:
+        raise RuntimeError(", ".join(failed))
 
 
 if __name__ == "__main__":
