@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: '0 9 * * *' # UTC 09:00, 한국 시간 18:00
   workflow_dispatch:
+    inputs:
+      test_discord:
+        description: 디스코드 테스트 메시지만 1회 전송
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -24,4 +29,11 @@ jobs:
       - name: 삼성전자 일봉 확인 및 알림 전송
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
-        run: python main.py
+          TEST_DISCORD: ${{ github.event_name == 'workflow_dispatch' && inputs.test_discord }}
+        run: |
+          if [ "$TEST_DISCORD" = "true" ]; then
+            python -c 'from main import send_discord; send_discord("🔔 [테스트] 삼성전자 알림 연결 확인용 메시지입니다. 매매 신호가 아닙니다.")'
+            echo "Discord confirmed message creation"
+          else
+            python main.py
+          fi
